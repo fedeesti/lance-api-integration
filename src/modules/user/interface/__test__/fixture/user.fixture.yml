@@ -1,0 +1,10 @@
+entity: UserEntity
+items:
+  user1:
+    id: 'd3f29d5a-6f7b-4aeb-99c5-123456789abc'
+    name: 'John Doe'
+    email: 'johndoe@example.com'
+  user2:
+    id: 'd3f29d5a-6f7b-4aeb-99c5-123456789def'
+    name: 'Jane Doe'
+    email: 'janedoe@example.com'

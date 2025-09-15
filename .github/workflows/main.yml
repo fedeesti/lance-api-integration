@@ -1,0 +1,90 @@
+name: CI Workflow
+
+on:
+  push:
+    branches: ['main']
+  pull_request:
+    branches: ['*']
+
+env:
+  PORT: 3000
+  DB_HOST: localhost
+  DB_PORT: 5432
+  DB_USERNAME: root
+  DB_PASSWORD: password
+  DB_NAME: domipago-anchor-integration-api
+  DB_HOST_TEST: localhost
+  DB_PORT_TEST: 5433
+  DB_USERNAME_TEST: test_user
+  DB_PASSWORD_TEST: test_password
+  DB_NAME_TEST: test_anchor_integration_db
+  SENTRY_AUTH_TOKEN: ${{secrets.SENTRY_AUTH_TOKEN}}
+  SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+  SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+  SENTRY_ENABLED: ${{ secrets.SENTRY_ENABLED }}
+
+jobs:
+  build:
+    permissions: write-all
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20.x]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v3
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint & Format
+        run: |
+          npm run lint
+          npm run format
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Docker Compose
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y docker-compose
+
+      - name: Start Docker Services
+        run: docker-compose -f docker-compose.test.yml up -d
+
+      - name: Run Tests
+        run: npm run test:cov
+
+      - name: Stop Docker Services
+        run: docker-compose -f docker-compose.test.yml down -v
+
+      - name: SonarQube Scan
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      - name: Run Snyk Security Scan
+        uses: snyk/actions/node@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          args: --severity-threshold=high
+          
+      - name: Create Sentry release
+        uses: getsentry/action-release@v3
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+        with:
+          environment: staging
+          sourcemaps: "./dist"
+          set_commits: "auto"
+          ignore_missing: true

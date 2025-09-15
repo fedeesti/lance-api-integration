@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  test_db:
+    image: postgres:15
+    container_name: test_db
+    cap_add:
+      - SYS_NICE
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD_TEST}
+      POSTGRES_USER: ${DB_USERNAME_TEST}
+      POSTGRES_DB: ${DB_NAME_TEST}
+      PGPORT: ${DB_PORT_TEST}
+    ports:
+      - '${DB_PORT_TEST}:${DB_PORT_TEST}'
+    volumes:
+      - ./data/postgresql/:/var/lib/postgresql
+    command: -p ${DB_PORT_TEST}
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -U ${DB_USERNAME_TEST} -d ${DB_NAME_TEST} -p ${DB_PORT_TEST}',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
